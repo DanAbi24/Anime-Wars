@@ -40,7 +40,7 @@ function CharModal({char,onClose,onAdd,teams,maxPerTeam,numTeams}){
 
       // Image header
       React.createElement('div',{className:'char-modal-img'},
-        React.createElement('img',{src:`images/${char.id}.jpg`,alt:char.name,
+        React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,
           onError:e=>{e.target.style.display='none'}}),
         React.createElement('div',{className:'char-modal-img-overlay'}),
         React.createElement('span',{className:'char-modal-emoji'},char.emoji)
@@ -181,7 +181,7 @@ function BattleAnimation({teams,numTeams}){
     const cards = team.map(char=>
       React.createElement('div',{key:char.id,className:'battle-card',style:{borderColor:TEAM_COLORS[ti]}},
         React.createElement('div',{className:'bc-img'},
-          React.createElement('img',{src:`images/${char.id}.jpg`,alt:char.name,onError:e=>e.target.style.display='none'}),
+          React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,onError:e=>e.target.style.display='none'}),
           React.createElement('span',{className:'bc-emoji'},char.emoji),
           React.createElement('div',{className:'bc-overlay'})
         ),
@@ -309,7 +309,7 @@ function BattleResult({result,teams,numTeams,onReset}){
               React.createElement('div',{className:'winner-card',style:{borderColor:TEAM_COLORS[winnerIdx]}},
                 char.id===mvp.id && React.createElement('div',{className:'mvp-crown'},'👑'),
                 React.createElement('div',{className:'winner-card-img'},
-                  React.createElement('img',{src:`images/${char.id}.jpg`,alt:char.name,onError:e=>e.target.style.display='none'}),
+                  React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,onError:e=>e.target.style.display='none'}),
                   React.createElement('span',{className:'winner-card-emoji'},char.emoji),
                   React.createElement('div',{className:'winner-card-overlay'})
                 ),
@@ -369,7 +369,7 @@ function PowerScalePage(){
               ),
               React.createElement('td',null,
                 React.createElement('div',{className:'scale-char-img'},
-                  React.createElement('img',{src:`images/${c.id}.jpg`,alt:c.name,onError:e=>e.target.style.display='none'}),
+                  React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${c.id}.webp`,alt:c.name,onError:e=>e.target.style.display='none'}),
                   !true && React.createElement('span',{style:{fontSize:'22px',lineHeight:'40px',textAlign:'center',display:'block'}},c.emoji)
                 )
               ),
@@ -425,7 +425,7 @@ function ConfirmPage({teams,numTeams,maxPerTeam,onBack,onBattle,onRemove,onView}
                 ? React.createElement(React.Fragment,null,
                     React.createElement('button',{className:'team-slot-remove',onClick:()=>onRemove(char.id,ti)},'×'),
                     React.createElement('div',{className:'team-slot-img',onClick:()=>onView(char),style:{cursor:'pointer'}},
-                      React.createElement('img',{src:`images/${char.id}.jpg`,alt:char.name,onError:e=>e.target.innerHTML=`<span style="font-size:24px;line-height:44px;text-align:center;display:block">${char.emoji}</span>`})
+                      React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,onError:e=>e.target.innerHTML=`<span style="font-size:24px;line-height:44px;text-align:center;display:block">${char.emoji}</span>`})
                     ),
                     React.createElement('div',{className:'team-slot-info'},
                       React.createElement('div',{className:'team-slot-name'},char.name),
@@ -693,7 +693,7 @@ function App(){
                     style:{display:'block',background:TEAM_COLORS[inTeamIdx],color:inTeamIdx===2?'#000':'#fff'}
                   },TEAM_NAMES[inTeamIdx].replace('TEAM ','')),
                   React.createElement('div',{className:'char-img-wrap'},
-                    React.createElement('img',{src:`images/${char.id}.jpg`,alt:char.name,onError:e=>e.target.style.display='none'}),
+                    React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,onError:e=>e.target.style.display='none'}),
                     React.createElement('div',{className:'char-img-fallback'}),
                     React.createElement('span',{className:'char-emoji-overlay'},char.emoji),
                     React.createElement('div',{className:'char-img-overlay'})
