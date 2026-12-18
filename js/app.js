@@ -168,45 +168,77 @@ function SettingsPanel({open,onClose,maxPerTeam,setMaxPerTeam,numTeams,setNumTea
 }
 
 // ── BATTLE ANIMATION ─────────────────────────
-function BattleAnimation({teams,numTeams}){
-  const allFighters = teams.slice(0,numTeams);
-  const rows = [];
-  allFighters.forEach((team,ti)=>{
-    if(team.length===0) return;
-    rows.push(
-      React.createElement('div',{key:`label-${ti}`,className:'team-divider',style:{color:TEAM_COLORS[ti]}},
-        TEAM_NAMES[ti]
-      )
-    );
-    const cards = team.map(char=>
-      React.createElement('div',{key:char.id,className:'battle-card',style:{borderColor:TEAM_COLORS[ti]}},
-        React.createElement('div',{className:'bc-img'},
-          React.createElement('img',{loading:'lazy',decoding:'async',src:`images/${char.id}.webp`,alt:char.name,onError:e=>e.target.style.display='none'}),
-          React.createElement('span',{className:'bc-emoji'},char.emoji),
-          React.createElement('div',{className:'bc-overlay'})
-        ),
-        React.createElement('div',{className:'bc-name'},char.name),
-        React.createElement('div',{className:'bc-team',style:{color:TEAM_COLORS[ti]}},char.series)
-      )
-    );
-    rows.push(React.createElement('div',{key:`row-${ti}`,className:'battle-cards-row'},cards));
-    if(ti < numTeams-1){
-      rows.push(React.createElement('div',{key:`vs-${ti}`,className:'vs-divider'},'VS'));
+function buildClashes(result){
+  const rounds = [];
+  const winner = result.winnerIdx;
+  result.lineup.forEach((opponent, team)=>{
+    if(team === winner || !opponent.length) return;
+    // Compare each team independently against the top score.
+    const left = result.lineup[winner].map(f=>({...f}));
+    const right = opponent.map(f=>({...f}));
+    while(left.length && right.length){
+      const a=left[0], b=right[0];
+      const cancelled=Math.min(a.points,b.points);
+      const survivor=a.points>b.points?a:b;
+      const balance=Math.abs(a.points-b.points);
+      const reason=balance
+        ? survivor.char.name+' carries '+balance.toLocaleString()+' power forward.'
+        : 'Both cards are out.';
+      rounds.push({a:{...a},b:{...b},cancelled,reason});
+      a.points-=cancelled;
+      b.points-=cancelled;
+      if(!a.points)left.shift();
+      if(!b.points)right.shift();
     }
   });
+  return rounds;
+}
 
-  return React.createElement('div',{className:'battle-overlay'},
-    React.createElement('div',{style:{width:'100%',maxWidth:'960px',textAlign:'center'}},
-      rows,
-      React.createElement('div',{className:'battle-loading-txt'},
-        '⚡ BATTLE IN PROGRESS',
-        React.createElement('span',{className:'battle-loading-dots'},'...')
+function BattleAnimation({result,onFinish}){
+  const rounds=React.useMemo(()=>buildClashes(result),[result]);
+  const [step,setStep]=useState(0);
+  const [paused,setPaused]=useState(false);
+  const round=rounds[step];
+  useEffect(()=>{
+    if(paused)return;
+    const timer=setTimeout(()=>{
+      if(step+1>=rounds.length)onFinish();
+      else setStep(step+1);
+    },round?3400:1500);
+    return ()=>clearTimeout(timer);
+  },[step,paused,rounds,onFinish]);
+  const el=React.createElement;
+  if(!round)return el('div',{className:'battle-overlay'},'Unopposed victory · '+TEAM_NAMES[result.winnerIdx]);
+  function fighter(f){
+    const gone=f.points===round.cancelled;
+    return el('div',{className:'duelist'+(gone?' depleted':''),style:{'--team':TEAM_COLORS[f.index]}},
+      el('small',null,TEAM_NAMES[f.index]),
+      el('img',{src:'images/'+f.char.id+'.webp',alt:f.char.name}),
+      el('strong',null,f.char.name),
+      el('span',null,f.points.toLocaleString()+' power'),
+      el('div',{className:'energy'},el('i',{style:{'--left':1-round.cancelled/f.points}})),
+      el('b',null,gone?'OUT':(f.points-round.cancelled).toLocaleString()+' left')
+    );
+  }
+  const [first,second]=round.a.index<round.b.index?[round.a,round.b]:[round.b,round.a];
+  return el('div',{className:'battle-overlay showdown'+(paused?' paused':''),role:'dialog','aria-label':'Battle playback'},
+    el('div',{className:'duel-stage'},
+      el('div',{className:'clash-count'},'CLASH '+(step+1)+' / '+rounds.length),
+      el('div',{key:step},
+        el('div',{className:'duel-pair'},fighter(first),el('em',null,'VS'),fighter(second)),
+        el('p',{'aria-live':'polite'},round.cancelled.toLocaleString()+' power cancelled on each side. '+round.reason)
+      ),
+      el('small',null,'Card power combines power scale, weighted stats and the team roll.'+
+        (result.lineup.filter(t=>t.length).length>2?' Each opposing team faces a fresh lineup.':'')),
+      el('div',{className:'duel-controls'},
+        el('button',{onClick:()=>setPaused(!paused)},paused?'Resume':'Pause'),
+        el('button',{onClick:()=>step+1<rounds.length?setStep(step+1):onFinish()},'Next'),
+        el('button',{onClick:onFinish},'Skip to results')
       )
     )
   );
 }
 
-// ── BATTLE RESULT ─────────────────────────────
 function BattleResult({result,teams,numTeams,onReset}){
   const [log,setLog] = useState([]);
   const [showFull,setShowFull] = useState(false);
@@ -221,25 +253,20 @@ function BattleResult({result,teams,numTeams,onReset}){
     });
     lines.push({t:'━━━━━━━━━━━━━━━━━━━━',c:''});
 
-    const moves=['unleashes','strikes with','activates','channels','launches'];
-    const all = teams.slice(0,numTeams).flatMap(t=>t).sort(()=>Math.random()-.5);
-    all.forEach(ch=>{
-      const ab = ch.abilities[Math.floor(Math.random()*ch.abilities.length)];
-      const mv = moves[Math.floor(Math.random()*moves.length)];
-      lines.push({t:`💥 ${ch.name} ${mv} ${ab}!`,c:'dmg'});
+    buildClashes(result).forEach(({a,b,reason})=>{
+      lines.push({t:a.char.name+' vs '+b.char.name+' · '+reason,c:'dmg'});
     });
-
     lines.push({t:'━━━━━━━━━━━━━━━━━━━━',c:''});
     teams.slice(0,numTeams).forEach((team,ti)=>{
       lines.push({t:`📊 ${TEAM_NAMES[ti]} Power: ${scores[ti].toLocaleString()}`,c:''});
     });
     lines.push({t:`🏆 WINNER: ${TEAM_NAMES[winnerIdx]} — ${battleType}!`,c:'win'});
 
-    lines.forEach((l,i)=>setTimeout(()=>setLog(prev=>[...prev,l]),i*100));
+    lines.forEach((l,i)=>setTimeout(()=>setLog(prev=>[...prev,l]),i*30));
     setTimeout(()=>{
       setPmW(powerPcts);
       setShowFull(true);
-    }, lines.length*100+300);
+    }, 200);
   },[]);
 
   const winCls = `win-t${winnerIdx}`;
@@ -524,15 +551,15 @@ function App(){
   function startBattle(){
     const activeTeams=teams.slice(0,numTeams);
     if(!activeTeams.some(t=>t.length>0)){showToast('Add fighters first!');return}
+    setResult(calculateBattleResult(activeTeams));
     setBattling(true);
     setPhase('result');
-    setTimeout(()=>{
-      const res=calculateBattleResult(activeTeams);
-      setResult(res);
-      setBattling(false);
-      setTimeout(()=>resultRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),200);
-    },2800);
   }
+
+  const finishBattle=useCallback(()=>{
+    setBattling(false);
+    requestAnimationFrame(()=>resultRef.current?.scrollIntoView({block:'start'}));
+  },[]);
 
   function resetBattle(){
     setPhase('select');
@@ -771,7 +798,7 @@ function App(){
       // ── RESULT PHASE
       phase==='result' && React.createElement('div',{ref:resultRef,className:'container-fluid py-4 px-3 px-md-4'},
         battling
-          ? React.createElement(BattleAnimation,{teams,numTeams})
+          ? React.createElement(BattleAnimation,{result,onFinish:finishBattle})
           : result && React.createElement(BattleResult,{result,teams:teams.slice(0,numTeams),numTeams,onReset:resetBattle})
       )
     ),

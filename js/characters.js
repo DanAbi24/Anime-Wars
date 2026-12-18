@@ -663,6 +663,18 @@ function calculateBattleResult(teams) {
   const variance = 0.08;
   const randScores = scores.map(s => s * (1 + (Math.random()*variance*2 - variance)));
 
+  // Allocate each team's rolled score across its lineup without rounding drift.
+  const lineup = teams.map((team, index) => {
+    let used = 0;
+    return team.map((char, slot) => {
+      const points = slot === team.length - 1
+        ? Math.floor(randScores[index]) - used
+        : Math.floor(randScores[index] * getEffectivePower(char) / scores[index]);
+      used += points;
+      return { char, points, index };
+    });
+  });
+
   let winnerIdx = 0;
   randScores.forEach((s, i) => { if (s > randScores[winnerIdx]) winnerIdx = i; });
 
@@ -685,7 +697,7 @@ function calculateBattleResult(teams) {
   const powerPcts = randScores.map(s => Math.round((s/total)*100));
 
   return {
-    winnerIdx, winningTeam, scores: randScores.map(Math.floor),
+    lineup, winnerIdx, winningTeam, scores: randScores.map(Math.floor),
     battleType, margin: (margin*100).toFixed(1), mvp, powerPcts
   };
 }
